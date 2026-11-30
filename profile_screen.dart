@@ -4,6 +4,7 @@ import '../data/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'auth_screen.dart';
+import 'seller_screen.dart';
 
 /// Onglet Profil : connexion si déconnecté, profil si connecté.
 class AccountTab extends StatelessWidget {
@@ -157,8 +158,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
       switch (seller['status']) {
         case 'approved':
           title = seller['shop_name'] as String;
-          text = 'Boutique active. La publication de produits arrive à une prochaine étape.';
+          text = 'Boutique active. Publie et gère tes créations.';
           color = Brand.cyan;
+          action = FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: Brand.magenta),
+            icon: const Icon(Icons.dashboard_customize),
+            label: const Text('Mon espace vendeur',
+                style: TextStyle(fontWeight: FontWeight.w900)),
+            onPressed: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const SellerScreen())),
+          );
           break;
         case 'rejected':
           title = 'Demande refusée';
