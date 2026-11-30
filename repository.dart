@@ -56,7 +56,7 @@ class Repo {
         .from('categories')
         .select('id,slug,name_fr')
         .eq('is_active', true)
-        .order('sort_order');
+        .order('sort_order', ascending: true);
     return rows
         .map<Category>((r) => Category(
               id: r['id'] as String,

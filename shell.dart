@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common.dart';
 import 'home_screen.dart';
+import 'profile_screen.dart';
 
 class Shell extends StatefulWidget {
   const Shell({super.key});
@@ -20,7 +20,7 @@ class _ShellState extends State<Shell> {
         const _Soon(Icons.explore, 'Explorer', 'Catalogue, recherche et filtres'),
         const _Soon(Icons.favorite, 'Favoris', 'Vos coups de cœur synchronisés'),
         const _Soon(Icons.download_for_offline, 'Bibliothèque', 'Vos achats et téléchargements'),
-        const _ProfileTab(),
+        const AccountTab(),
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _i,
@@ -61,35 +61,5 @@ class _Soon extends StatelessWidget {
                 style: TextStyle(color: Brand.orange, fontWeight: FontWeight.w800)),
           ]),
         ),
-      );
-}
-
-class _ProfileTab extends StatelessWidget {
-  const _ProfileTab();
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        child: ListView(padding: const EdgeInsets.all(18), children: [
-          const GradientText('Profil',
-              style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 18),
-          ValueListenableBuilder<ThemeMode>(
-            valueListenable: themeMode,
-            builder: (_, mode, __) => Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: Brand.violet, width: 2),
-              ),
-              child: SwitchListTile(
-                secondary: const Icon(Icons.dark_mode, color: Brand.yellow),
-                title: const Text('Mode sombre',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
-                value: mode == ThemeMode.dark,
-                onChanged: (v) =>
-                    setThemeMode(v ? ThemeMode.dark : ThemeMode.light),
-              ),
-            ),
-          ),
-        ]),
       );
 }
