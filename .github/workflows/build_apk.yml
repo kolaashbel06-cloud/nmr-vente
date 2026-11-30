@@ -20,13 +20,14 @@ jobs:
       - name: Ranger les fichiers
         run: |
           mkdir -p lib/config lib/theme lib/data lib/widgets lib/screens assets
-          mv main.dart lib/
-          mv env.dart lib/config/
-          mv app_theme.dart lib/theme/
-          mv repository.dart lib/data/
-          mv common.dart lib/widgets/
-          mv home_screen.dart shell.dart lib/screens/
-          mv logo.png icon.png icon_fg.png assets/
+          mv_if() { for f in $1; do if [ -f "$f" ]; then mv "$f" "$2"; fi; done; }
+          mv_if "main.dart" lib/
+          mv_if "env.dart" lib/config/
+          mv_if "*_theme.dart" lib/theme/
+          mv_if "repository.dart *_service.dart" lib/data/
+          mv_if "common.dart" lib/widgets/
+          mv_if "shell.dart *_screen.dart" lib/screens/
+          mv_if "*.png" assets/
       - name: Générer le dossier Android
         run: flutter create . --platforms=android --org com.nmrvente --project-name nmr_vente
       - name: Autoriser Internet et nommer l'application
