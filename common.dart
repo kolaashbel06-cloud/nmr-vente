@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../data/repository.dart';
+import '../screens/product_detail_screen.dart';
 import '../theme/app_theme.dart';
 
 String money(num v, String cur) {
@@ -76,26 +77,9 @@ class ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
     return GestureDetector(
-      onTap: () => showModalBottomSheet(
-        context: context,
-        showDragHandle: true,
-        builder: (_) => Padding(
-          padding: const EdgeInsets.fromLTRB(24, 4, 24, 32),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text(p.title,
-                textAlign: TextAlign.center,
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 8),
-            Text(p.isFree ? 'GRATUIT' : money(p.finalPrice, p.currency),
-                style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: Brand.orange)),
-            const SizedBox(height: 8),
-            const Text('La fiche détaillée arrive à une prochaine étape.'),
-          ]),
-        ),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id)),
       ),
       child: Container(
         width: 170,
