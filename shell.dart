@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
+import 'library_screen.dart';
 import 'profile_screen.dart';
 
 class Shell extends StatefulWidget {
@@ -20,7 +21,7 @@ class _ShellState extends State<Shell> {
         HomeScreen(onGoTo: (i) => setState(() => _i = i)),
         const _Soon(Icons.explore, 'Explorer', 'Catalogue, recherche et filtres'),
         const FavoritesScreen(),
-        const _Soon(Icons.download_for_offline, 'Bibliothèque', 'Vos achats et téléchargements'),
+        const LibraryScreen(),
         const AccountTab(),
       ]),
       bottomNavigationBar: NavigationBar(

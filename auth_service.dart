@@ -38,6 +38,12 @@ class AuthService {
   static Future<Map<String, dynamic>?> mySeller() =>
       _client.from('seller_profiles').select().eq('user_id', user!.id).maybeSingle();
 
+  static Future<List<String>> myRoles() async {
+    if (user == null) return [];
+    final rows = await _client.from('user_roles').select('role').eq('user_id', user!.id);
+    return rows.map<String>((r) => r['role'] as String).toList();
+  }
+
   static Future<void> becomeSeller(String shop, String bio) async {
     await _client.rpc('become_seller',
         params: {'p_shop_name': shop.trim(), 'p_bio': bio.trim()});

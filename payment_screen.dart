@@ -68,8 +68,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   Future<void> _submit() async {
     final isOrange = _method == 'orange_money';
-    if (isOrange && _code.text.trim().length < 6) {
-      _toast('Saisis le code de transaction reçu par SMS.');
+    if (isOrange && !RegExp(r'^[A-Za-z0-9._-]{6,40}$').hasMatch(_code.text.trim())) {
+      _toast('Code invalide. Saisis le code de transaction reçu par SMS (pas le code USSD).');
       return;
     }
     if (!isOrange && _proof == null) {

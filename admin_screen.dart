@@ -1,0 +1,367 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import '../data/admin_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+
+class AdminScreen extends StatelessWidget {
+  const AdminScreen({super.key, required this.roles});
+  final List<String> roles;
+
+  @override
+  Widget build(BuildContext context) {
+    final isSuper = roles.contains('super_admin');
+    final showPayments = isSuper || roles.contains('finance_admin');
+    final showProducts = isSuper || roles.contains('moderator');
+    final tabs = <Tab>[
+      if (showPayments) const Tab(text: 'Paiements'),
+      if (showProducts) const Tab(text: 'Produits'),
+    ];
+    final views = <Widget>[
+      if (showPayments) const _PaymentsTab(),
+      if (showProducts) const _ProductsTab(),
+    ];
+    if (tabs.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Administration')),
+        body: const Center(
+            child: EmptyState(
+                icon: Icons.lock, message: 'Ton rôle n\'a pas encore d\'écran dédié.')),
+      );
+    }
+    return DefaultTabController(
+      length: tabs.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Administration', style: TextStyle(fontWeight: FontWeight.w900)),
+          backgroundColor: Colors.transparent,
+          bottom: TabBar(tabs: tabs, indicatorColor: Brand.magenta),
+        ),
+        body: TabBarView(children: views),
+      ),
+    );
+  }
+}
+
+void _toast(BuildContext c, String m) => ScaffoldMessenger.of(c)
+    .showSnackBar(SnackBar(content: Text(m), behavior: SnackBarBehavior.floating));
+
+Future<String?> _askReason(BuildContext context, String title) {
+  final ctrl = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: ctrl,
+        maxLines: 2,
+        decoration: const InputDecoration(hintText: 'Motif (visible par la personne)'),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(
+          onPressed: () {
+            if (ctrl.text.trim().length >= 3) Navigator.pop(context, ctrl.text.trim());
+          },
+          child: const Text('Valider'),
+        ),
+      ],
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- Paiements
+class _PaymentsTab extends StatefulWidget {
+  const _PaymentsTab();
+  @override
+  State<_PaymentsTab> createState() => _PaymentsTabState();
+}
+
+class _PaymentsTabState extends State<_PaymentsTab> {
+  late Future<List<PendingPayment>> _future;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = AdminService.pendingPayments();
+  }
+
+  void _reload() => setState(() => _future = AdminService.pendingPayments());
+
+  Future<void> _showProof(PendingPayment p) async {
+    try {
+      final url = await AdminService.proofUrl(p.proofPath!);
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (_) => Dialog(
+          child: InteractiveViewer(child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain)),
+        ),
+      );
+    } catch (e) {
+      if (mounted) _toast(context, 'Impossible d\'ouvrir le reçu.');
+    }
+  }
+
+  Future<void> _confirm(PendingPayment p) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Confirmer le paiement ?'),
+        content: Text(
+            'As-tu bien reçu ${money(p.amount, p.currency)} sur ton compte ${p.method == 'wave' ? 'Wave' : 'Orange Money'} ? '
+            'Le produit sera livré à l\'acheteur et le vendeur crédité.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Non')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Oui, confirmer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busyId = p.id);
+    try {
+      await AdminService.confirmPayment(p.id);
+      if (mounted) _toast(context, 'Paiement confirmé.');
+      _reload();
+    } catch (e) {
+      if (mounted) _toast(context, AdminService.friendly(e));
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _reject(PendingPayment p) async {
+    final reason = await _askReason(context, 'Refuser le paiement');
+    if (reason == null) return;
+    setState(() => _busyId = p.id);
+    try {
+      await AdminService.rejectPayment(p.id, reason);
+      if (mounted) _toast(context, 'Paiement refusé.');
+      _reload();
+    } catch (e) {
+      if (mounted) _toast(context, AdminService.friendly(e));
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload();
+        await _future;
+      },
+      child: FutureBuilder<List<PendingPayment>>(
+        future: _future,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.hasError) {
+            return ListView(children: const [
+              SizedBox(height: 60),
+              EmptyState(icon: Icons.wifi_off, message: 'Chargement impossible. Tire vers le bas.'),
+            ]);
+          }
+          final items = s.data ?? [];
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              if (items.isEmpty)
+                const EmptyState(
+                    icon: Icons.check_circle_outline, message: 'Aucun paiement à vérifier.'),
+              for (final p in items) _card(p),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _card(PendingPayment p) {
+    final busy = _busyId == p.id;
+    final suspicious = p.txCode != null && (p.txCode!.contains('*') || p.txCode!.contains('#'));
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Brand.yellow, width: 1.8),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(money(p.amount, p.currency),
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Brand.orange)),
+        const SizedBox(height: 4),
+        Text(p.products.isEmpty ? 'Commande' : p.products.join(', '),
+            style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Acheteur : ${p.buyer}'),
+        Text('Réseau : ${p.method == 'wave' ? 'Wave' : 'Orange Money'}'),
+        if (p.txCode != null) SelectableText('Code de transaction : ${p.txCode}'),
+        if (suspicious)
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text('⚠ Ce code ressemble à un code USSD, pas à un code de transaction.',
+                style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w800)),
+          ),
+        const SizedBox(height: 12),
+        if (p.proofPath != null)
+          OutlinedButton.icon(
+            onPressed: () => _showProof(p),
+            icon: const Icon(Icons.receipt_long),
+            label: const Text('Voir le reçu'),
+          ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent)),
+              onPressed: busy ? null : () => _reject(p),
+              child: const Text('Refuser', style: TextStyle(color: Colors.redAccent)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Brand.magenta),
+              onPressed: busy ? null : () => _confirm(p),
+              child: busy
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                  : const Text('Confirmer'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        const Text('Vérifie d\'abord dans ton compte que l\'argent est bien arrivé.',
+            style: TextStyle(fontSize: 12)),
+      ]),
+    );
+  }
+}
+
+// ----------------------------------------------------------------- Produits
+class _ProductsTab extends StatefulWidget {
+  const _ProductsTab();
+  @override
+  State<_ProductsTab> createState() => _ProductsTabState();
+}
+
+class _ProductsTabState extends State<_ProductsTab> {
+  late Future<List<PendingProduct>> _future;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = AdminService.pendingProducts();
+  }
+
+  void _reload() => setState(() => _future = AdminService.pendingProducts());
+
+  Future<void> _decide(PendingProduct p, bool approve) async {
+    String? reason;
+    if (!approve) {
+      reason = await _askReason(context, 'Refuser le produit');
+      if (reason == null) return;
+    }
+    setState(() => _busyId = p.id);
+    try {
+      await AdminService.moderateProduct(p.id, approve ? 'approved' : 'rejected', reason: reason);
+      if (mounted) _toast(context, approve ? 'Produit approuvé.' : 'Produit refusé.');
+      _reload();
+    } catch (e) {
+      if (mounted) _toast(context, AdminService.friendly(e));
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload();
+        await _future;
+      },
+      child: FutureBuilder<List<PendingProduct>>(
+        future: _future,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.hasError) {
+            return ListView(children: const [
+              SizedBox(height: 60),
+              EmptyState(icon: Icons.wifi_off, message: 'Chargement impossible. Tire vers le bas.'),
+            ]);
+          }
+          final items = s.data ?? [];
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              if (items.isEmpty)
+                const EmptyState(
+                    icon: Icons.check_circle_outline, message: 'Aucun produit en attente.'),
+              for (final p in items) _card(p),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _card(PendingProduct p) {
+    final busy = _busyId == p.id;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Brand.cyan, width: 1.8),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (p.coverUrl != null)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+                height: 160,
+                width: double.infinity,
+                child: CachedNetworkImage(imageUrl: p.coverUrl!, fit: BoxFit.cover)),
+          ),
+        const SizedBox(height: 10),
+        Text(p.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        Text(p.price == 0 ? 'Gratuit' : money(p.price, p.currency),
+            style: const TextStyle(color: Brand.orange, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 6),
+        Text(p.description, maxLines: 4, overflow: TextOverflow.ellipsis),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent)),
+              onPressed: busy ? null : () => _decide(p, false),
+              child: const Text('Refuser', style: TextStyle(color: Colors.redAccent)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Brand.magenta),
+              onPressed: busy ? null : () => _decide(p, true),
+              child: const Text('Approuver'),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+}

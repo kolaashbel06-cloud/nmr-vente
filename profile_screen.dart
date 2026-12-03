@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'admin_screen.dart';
 import 'auth_screen.dart';
 import 'seller_screen.dart';
 
@@ -105,6 +106,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 18),
           _sellerCard(seller),
           const SizedBox(height: 18),
+          const _AdminEntry(),
           ValueListenableBuilder<ThemeMode>(
             valueListenable: themeMode,
             builder: (_, mode, __) => Container(
@@ -309,5 +311,48 @@ class _SellerFormState extends State<_SellerForm> {
             ),
           ]),
         ),
+      );
+}
+
+
+class _AdminEntry extends StatelessWidget {
+  const _AdminEntry();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<String>>(
+        future: AuthService.myRoles(),
+        builder: (c, s) {
+          final roles = s.data ?? [];
+          if (roles.isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: Brand.yellow, width: 2),
+                color: Brand.yellow.withAlpha(30),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Row(children: [
+                  Icon(Icons.admin_panel_settings, color: Brand.yellow),
+                  SizedBox(width: 10),
+                  Text('Administration',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                ]),
+                const SizedBox(height: 8),
+                const Text('Valide les paiements et les produits.'),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: Brand.magenta),
+                  icon: const Icon(Icons.dashboard),
+                  label: const Text('Ouvrir', style: TextStyle(fontWeight: FontWeight.w900)),
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => AdminScreen(roles: roles))),
+                ),
+              ]),
+            ),
+          );
+        },
       );
 }

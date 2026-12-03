@@ -9,6 +9,9 @@ final _c = Supabase.instance.client;
 /// Change à chaque ajout/retrait de favori pour rafraîchir l'onglet Favoris.
 final ValueNotifier<int> favoritesVersion = ValueNotifier(0);
 
+/// Change quand un achat ou un paiement est enregistré (rafraîchit la bibliothèque).
+final ValueNotifier<int> libraryVersion = ValueNotifier(0);
+
 class ProductDetail {
   ProductDetail({
     required this.id,
@@ -155,6 +158,7 @@ class ProductService {
 
   static Future<void> claimFree(String productId) async {
     await _c.rpc('claim_free_product', params: {'p_product_id': productId});
+    libraryVersion.value++;
   }
 
   static Future<Map<String, dynamic>> paymentInfo() async {
@@ -181,6 +185,7 @@ class ProductService {
       'p_tx_code': txCode,
       'p_proof_path': proofPath,
     });
+    libraryVersion.value++;
   }
 
   static Future<void> report(String productId, String reason) async {

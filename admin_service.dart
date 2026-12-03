@@ -1,0 +1,123 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+final _c = Supabase.instance.client;
+
+class PendingPayment {
+  PendingPayment({
+    required this.id,
+    required this.method,
+    required this.amount,
+    required this.currency,
+    required this.createdAt,
+    required this.buyer,
+    required this.products,
+    this.txCode,
+    this.proofPath,
+  });
+  final String id;
+  final String method;
+  final num amount;
+  final String currency;
+  final DateTime createdAt;
+  final String buyer;
+  final List<String> products;
+  final String? txCode;
+  final String? proofPath;
+}
+
+class PendingProduct {
+  PendingProduct({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.price,
+    required this.currency,
+    this.coverUrl,
+  });
+  final String id;
+  final String title;
+  final String description;
+  final num price;
+  final String currency;
+  final String? coverUrl;
+}
+
+/// Actions réservées aux administrateurs (contrôlées aussi côté serveur).
+class AdminService {
+  static Future<List<PendingPayment>> pendingPayments() async {
+    final rows = await _c
+        .from('manual_payments')
+        .select(
+            'id,method,tx_code,proof_path,amount,currency,created_at,profiles(display_name,username),orders(order_items(products(title)))')
+        .eq('status', 'pending')
+        .order('created_at', ascending: true);
+    return rows.map<PendingPayment>((r) {
+      final prof = r['profiles'] as Map<String, dynamic>?;
+      final items = ((r['orders'] as Map<String, dynamic>?)?['order_items'] as List?) ?? [];
+      final titles = <String>[];
+      for (final it in items) {
+        final p = (it as Map<String, dynamic>)['products'] as Map<String, dynamic>?;
+        if (p != null) titles.add(p['title'] as String);
+      }
+      final name = (prof?['display_name'] as String?) ?? 'Acheteur';
+      final user = prof?['username'] as String?;
+      return PendingPayment(
+        id: r['id'] as String,
+        method: r['method'] as String,
+        amount: r['amount'] as num,
+        currency: r['currency'] as String,
+        createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
+        buyer: user == null ? name : '$name (@$user)',
+        products: titles,
+        txCode: r['tx_code'] as String?,
+        proofPath: r['proof_path'] as String?,
+      );
+    }).toList();
+  }
+
+  static Future<String> proofUrl(String path) =>
+      _c.storage.from('payment-proofs').createSignedUrl(path, 300);
+
+  static Future<void> confirmPayment(String id) async {
+    await _c.rpc('confirm_manual_payment', params: {'p_payment_id': id});
+  }
+
+  static Future<void> rejectPayment(String id, String reason) async {
+    await _c.rpc('reject_manual_payment', params: {'p_payment_id': id, 'p_reason': reason});
+  }
+
+  static Future<List<PendingProduct>> pendingProducts() async {
+    final rows = await _c
+        .from('products')
+        .select('id,title,description,price,currency,cover_path')
+        .eq('status', 'pending')
+        .order('created_at', ascending: true);
+    return rows.map<PendingProduct>((r) {
+      final cover = r['cover_path'] as String?;
+      return PendingProduct(
+        id: r['id'] as String,
+        title: r['title'] as String,
+        description: r['description'] as String,
+        price: r['price'] as num,
+        currency: r['currency'] as String,
+        coverUrl: cover == null ? null : _c.storage.from('previews').getPublicUrl(cover),
+      );
+    }).toList();
+  }
+
+  static Future<void> moderateProduct(String id, String status, {String? reason}) async {
+    await _c.rpc('moderate_product',
+        params: {'p_product_id': id, 'p_status': status, 'p_reason': reason});
+  }
+
+  static String friendly(Object e) {
+    final m = e.toString().toLowerCase();
+    if (m.contains('accès refusé')) return 'Action non autorisée pour ton rôle.';
+    if (m.contains('déjà traité')) return 'Ce paiement a déjà été traité.';
+    if (m.contains('incohérent')) return 'Le montant ne correspond pas à la commande.';
+    if (m.contains('socket') || m.contains('network') || m.contains('host')) {
+      return 'Pas de connexion Internet.';
+    }
+    return 'Action impossible. Réessaie.';
+  }
+}
