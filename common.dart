@@ -70,8 +70,9 @@ class EmptyState extends StatelessWidget {
 }
 
 class ProductCard extends StatelessWidget {
-  const ProductCard(this.p, {super.key});
+  const ProductCard(this.p, {super.key, this.grid = false});
   final Product p;
+  final bool grid;
 
   @override
   Widget build(BuildContext context) {
@@ -82,8 +83,8 @@ class ProductCard extends StatelessWidget {
         MaterialPageRoute(builder: (_) => ProductDetailScreen(productId: p.id)),
       ),
       child: Container(
-        width: 170,
-        margin: const EdgeInsets.only(right: 14),
+        width: grid ? null : 170,
+        margin: grid ? EdgeInsets.zero : const EdgeInsets.only(right: 14),
         decoration: BoxDecoration(
           color: surface,
           borderRadius: BorderRadius.circular(22),

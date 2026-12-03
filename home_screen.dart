@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../data/explore_service.dart';
+import '../data/notification_service.dart';
 import '../data/repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'login_gate_screen.dart';
+import 'notifications_screen.dart';
 
 const _icons = {
   'logos': Icons.auto_awesome,
@@ -40,6 +44,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    NotificationService.watch();
     _load();
   }
 
@@ -80,16 +85,19 @@ class _HomeScreenState extends State<HomeScreen> {
               style: TextStyle(
                   fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
           const Spacer(),
-          IconButton(
-            icon: const Icon(Icons.notifications_active, color: Brand.yellow),
-            onPressed: () => showModalBottomSheet(
-              context: context,
-              showDragHandle: true,
-              builder: (_) => const Padding(
-                padding: EdgeInsets.fromLTRB(24, 8, 24, 40),
-                child: Text('Aucune notification pour le moment.',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+          ValueListenableBuilder<int>(
+            valueListenable: unreadCount,
+            builder: (_, n, __) => IconButton(
+              icon: Badge(
+                isLabelVisible: n > 0,
+                label: Text('$n'),
+                child: const Icon(Icons.notifications_active, color: Brand.yellow),
               ),
+              onPressed: () async {
+                if (!await requireLogin(context) || !mounted) return;
+                Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+              },
             ),
           ),
         ]),
@@ -99,7 +107,10 @@ class _HomeScreenState extends State<HomeScreen> {
         padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
-          onTap: () => widget.onGoTo(1),
+          onTap: () {
+            exploreFocusTick.value++;
+            widget.onGoTo(1);
+          },
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
             decoration: BoxDecoration(
@@ -190,7 +201,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           size: 20, color: color),
                       label: Text(cats[i].name,
                           style: const TextStyle(fontWeight: FontWeight.w800)),
-                      onPressed: () => widget.onGoTo(1),
+                      onPressed: () {
+                        exploreCategory.value = cats[i].id;
+                        widget.onGoTo(1);
+                      },
                     ),
                   );
                 },

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import 'explore_screen.dart';
 import 'favorites_screen.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
@@ -19,7 +20,7 @@ class _ShellState extends State<Shell> {
     return Scaffold(
       body: IndexedStack(index: _i, children: [
         HomeScreen(onGoTo: (i) => setState(() => _i = i)),
-        const _Soon(Icons.explore, 'Explorer', 'Catalogue, recherche et filtres'),
+        const ExploreScreen(),
         const FavoritesScreen(),
         const LibraryScreen(),
         const AccountTab(),
