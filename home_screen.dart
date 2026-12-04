@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/explore_service.dart';
 import '../data/notification_service.dart';
+import '../data/push_service.dart';
 import '../data/repository.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -45,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     NotificationService.watch();
+    PushService.start();
     _load();
   }
 

@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'push_service.dart';
 
 final _client = Supabase.instance.client;
 
@@ -30,7 +31,10 @@ class AuthService {
     return res.session != null;
   }
 
-  static Future<void> signOut() => _client.auth.signOut();
+  static Future<void> signOut() async {
+    await PushService.unregister();
+    await _client.auth.signOut();
+  }
 
   static Future<Map<String, dynamic>?> myProfile() =>
       _client.from('profiles').select().eq('id', user!.id).maybeSingle();
