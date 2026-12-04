@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "57754984933",
+    "project_id": "nmr-vente",
+    "storage_bucket": "nmr-vente.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:57754984933:android:9b5e6c2934e959179c4f0c",
+        "android_client_info": {
+          "package_name": "com.nmrvente.nmr_vente"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC5k_yDMCTRL-RNhk0f4q2r_1rrs4Xnmus"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
