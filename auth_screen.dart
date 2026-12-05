@@ -70,6 +70,14 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _google() async {
+    try {
+      await AuthService.signInWithGoogle();
+    } catch (e) {
+      if (mounted) _toast(AuthService.friendly(e));
+    }
+  }
+
   InputDecoration _dec(String label, IconData icon, {Widget? suffix}) {
     OutlineInputBorder b(Color c, double w) => OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
@@ -196,6 +204,26 @@ class _AuthScreenState extends State<AuthScreen> {
                     child: CircularProgressIndicator(strokeWidth: 3, color: Colors.white))
                 : Text(_register ? 'Créer mon compte' : 'Me connecter',
                     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Row(children: [
+          Expanded(child: Divider()),
+          Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('ou')),
+          Expanded(child: Divider()),
+        ]),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 54,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Brand.cyan, width: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            ),
+            onPressed: _busy ? null : _google,
+            icon: const Icon(Icons.g_mobiledata, size: 34, color: Brand.cyan),
+            label: const Text('Continuer avec Google',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           ),
         ),
       ],

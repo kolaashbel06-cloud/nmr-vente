@@ -6,6 +6,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'login_gate_screen.dart';
 import 'payment_screen.dart';
+import 'product_reviews_screen.dart';
 
 const _licenses = {
   'personal': 'Personnelle (usage non commercial)',
@@ -230,6 +231,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ]),
                   ],
                 ]),
+              ),
+              ReviewsSection(
+                key: ValueKey('reviews-${d.id}-$_owned'),
+                productId: d.id,
+                owned: _owned,
+                rating: d.rating,
+                count: d.reviewsCount,
               ),
             ],
           ),

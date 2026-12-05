@@ -29,6 +29,7 @@ class ProductDetail {
     this.shopName,
     this.sales = 0,
     this.rating,
+    this.reviewsCount = 0,
   });
 
   final String id;
@@ -46,6 +47,7 @@ class ProductDetail {
   final String? shopName;
   final int sales;
   final num? rating;
+  final int reviewsCount;
 
   num get finalPrice => promoPrice ?? price;
   bool get isFree => finalPrice == 0;
@@ -94,6 +96,7 @@ class ProductService {
       shopName: seller?['shop_name'] as String?,
       sales: (r['sales_count'] as num?)?.toInt() ?? 0,
       rating: r['avg_rating'] as num?,
+      reviewsCount: (r['reviews_count'] as num?)?.toInt() ?? 0,
     );
   }
 

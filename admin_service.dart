@@ -65,6 +65,23 @@ class PendingWithdrawal {
   final DateTime createdAt;
 }
 
+class ReportedReview {
+  ReportedReview({
+    required this.reviewId,
+    required this.product,
+    required this.author,
+    required this.rating,
+    required this.reasons,
+    this.comment,
+  });
+  final String reviewId;
+  final String product;
+  final String author;
+  final int rating;
+  final String? comment;
+  final List<String> reasons;
+}
+
 /// Actions réservées aux administrateurs (contrôlées aussi côté serveur).
 class AdminService {
   static Future<List<PendingPayment>> pendingPayments() async {
@@ -164,6 +181,41 @@ class AdminService {
 
   static Future<void> rejectWithdrawal(String id, String reason) async {
     await _c.rpc('reject_withdrawal', params: {'p_id': id, 'p_reason': reason});
+  }
+
+  static Future<List<ReportedReview>> reportedReviews() async {
+    final rows = await _c
+        .from('review_reports')
+        .select('reason,review_id,reviews(id,rating,comment,profiles(display_name),products(title))')
+        .order('created_at', ascending: true);
+    final map = <String, ReportedReview>{};
+    for (final r in rows) {
+      final rev = r['reviews'] as Map<String, dynamic>?;
+      if (rev == null) continue;
+      final id = rev['id'] as String;
+      final existing = map[id];
+      if (existing != null) {
+        existing.reasons.add(r['reason'] as String);
+      } else {
+        map[id] = ReportedReview(
+          reviewId: id,
+          product: ((rev['products'] as Map<String, dynamic>?)?['title'] as String?) ?? 'Produit',
+          author: ((rev['profiles'] as Map<String, dynamic>?)?['display_name'] as String?) ?? 'Acheteur',
+          rating: (rev['rating'] as num).toInt(),
+          comment: rev['comment'] as String?,
+          reasons: [r['reason'] as String],
+        );
+      }
+    }
+    return map.values.toList();
+  }
+
+  static Future<void> hideReview(String id) async {
+    await _c.rpc('moderate_review', params: {'p_review_id': id, 'p_hidden': true});
+  }
+
+  static Future<void> keepReview(String id) async {
+    await _c.rpc('dismiss_review_reports', params: {'p_review_id': id});
   }
 
   static String friendly(Object e) {

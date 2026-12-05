@@ -68,6 +68,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final seller = s.data![1];
         final name = (profile['display_name'] as String?) ?? 'Utilisateur';
         final username = profile['username'] as String?;
+        final avatar = profile['avatar_url'] as String?;
         return ListView(padding: const EdgeInsets.all(18), children: [
           const GradientText('Profil',
               style: TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
@@ -80,9 +81,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
               CircleAvatar(
                 radius: 32,
                 backgroundColor: Colors.white,
-                child: Text(name.isEmpty ? '?' : name[0].toUpperCase(),
-                    style: const TextStyle(
-                        fontSize: 30, fontWeight: FontWeight.w900, color: Brand.violet)),
+                backgroundImage: avatar != null ? NetworkImage(avatar) : null,
+                child: avatar != null
+                    ? null
+                    : Text(name.isEmpty ? '?' : name[0].toUpperCase(),
+                        style: const TextStyle(
+                            fontSize: 30, fontWeight: FontWeight.w900, color: Brand.violet)),
               ),
               const SizedBox(width: 16),
               Expanded(

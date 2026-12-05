@@ -1,4 +1,5 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 import 'push_service.dart';
 
 final _client = Supabase.instance.client;
@@ -10,6 +11,15 @@ class AuthService {
 
   static Future<void> signIn(String email, String password) async {
     await _client.auth.signInWithPassword(email: email.trim(), password: password);
+  }
+
+  /// Connexion avec Google : ouvre le navigateur, puis l'app est rouverte par lien profond.
+  static Future<void> signInWithGoogle() async {
+    await _client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: 'com.nmrvente.nmr_vente://login-callback',
+      authScreenLaunchMode: LaunchMode.externalApplication,
+    );
   }
 
   /// Retourne true si la session est ouverte tout de suite,

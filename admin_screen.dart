@@ -18,11 +18,13 @@ class AdminScreen extends StatelessWidget {
       if (showPayments) const Tab(text: 'Paiements'),
       if (showPayments) const Tab(text: 'Retraits'),
       if (showProducts) const Tab(text: 'Produits'),
+      if (showProducts) const Tab(text: 'Avis'),
     ];
     final views = <Widget>[
       if (showPayments) const _PaymentsTab(),
       if (showPayments) const _WithdrawalsTab(),
       if (showProducts) const _ProductsTab(),
+      if (showProducts) const _ReviewsTab(),
     ];
     if (tabs.isEmpty) {
       return Scaffold(
@@ -517,6 +519,121 @@ class _WithdrawalsTabState extends State<_WithdrawalsTab> {
               style: FilledButton.styleFrom(backgroundColor: Brand.magenta),
               onPressed: busy ? null : () => _pay(w),
               child: const Text('Payer'),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+
+// --------------------------------------------------------------------- Avis
+class _ReviewsTab extends StatefulWidget {
+  const _ReviewsTab();
+  @override
+  State<_ReviewsTab> createState() => _ReviewsTabState();
+}
+
+class _ReviewsTabState extends State<_ReviewsTab> {
+  late Future<List<ReportedReview>> _future;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = AdminService.reportedReviews();
+  }
+
+  void _reload() => setState(() => _future = AdminService.reportedReviews());
+
+  Future<void> _act(ReportedReview r, bool hide) async {
+    setState(() => _busyId = r.reviewId);
+    try {
+      if (hide) {
+        await AdminService.hideReview(r.reviewId);
+      } else {
+        await AdminService.keepReview(r.reviewId);
+      }
+      if (mounted) _toast(context, hide ? 'Avis masqué.' : 'Avis conservé.');
+      _reload();
+    } catch (e) {
+      if (mounted) _toast(context, AdminService.friendly(e));
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload();
+        await _future;
+      },
+      child: FutureBuilder<List<ReportedReview>>(
+        future: _future,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.hasError) {
+            return ListView(children: const [
+              SizedBox(height: 60),
+              EmptyState(icon: Icons.wifi_off, message: 'Chargement impossible. Tire vers le bas.'),
+            ]);
+          }
+          final items = s.data ?? [];
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              if (items.isEmpty)
+                const EmptyState(
+                    icon: Icons.check_circle_outline, message: 'Aucun avis signalé.'),
+              for (final r in items) _card(r),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _card(ReportedReview r) {
+    final busy = _busyId == r.reviewId;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.redAccent, width: 1.8),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(r.product, style: const TextStyle(fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text('${r.author} • ${'★' * r.rating}${'☆' * (5 - r.rating)}'),
+        if (r.comment != null) ...[
+          const SizedBox(height: 6),
+          Text(r.comment!),
+        ],
+        const SizedBox(height: 8),
+        Text('Signalé ${r.reasons.length} fois : ${r.reasons.toSet().join(', ')}',
+            style: const TextStyle(fontSize: 12, color: Colors.redAccent)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: busy ? null : () => _act(r, false),
+              child: const Text('Conserver'),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: busy ? null : () => _act(r, true),
+              child: const Text('Masquer'),
             ),
           ),
         ]),

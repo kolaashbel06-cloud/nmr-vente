@@ -138,9 +138,18 @@ class ProductCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(p.isFree ? 'Gratuit' : money(p.finalPrice, p.currency),
-                  style: const TextStyle(
-                      color: Brand.orange, fontWeight: FontWeight.w900)),
+              Row(children: [
+                Expanded(
+                  child: Text(p.isFree ? 'Gratuit' : money(p.finalPrice, p.currency),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Brand.orange, fontWeight: FontWeight.w900)),
+                ),
+                if (p.rating != null)
+                  Text('★ ${p.rating!.toStringAsFixed(1)}',
+                      style: const TextStyle(
+                          color: Brand.yellow, fontWeight: FontWeight.w900, fontSize: 12)),
+              ]),
             ]),
           ),
         ]),
