@@ -113,7 +113,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 ]),
                 const SizedBox(height: 10),
                 Text(
-                    'Une vente devient disponible ${r.holdDays} jour${r.holdDays > 1 ? 's' : ''} après le paiement. '
+                    '${r.holdDays == 0 ? 'Une vente est disponible immédiatement après le paiement. ' : 'Une vente devient disponible ${r.holdDays} jour${r.holdDays > 1 ? 's' : ''} après le paiement. '}'
                     'Retrait minimum : ${money(r.minAmount, 'XOF')}'
                     '${r.fee > 0 ? ' • Frais : ${money(r.fee, 'XOF')}' : ''}.',
                     style: const TextStyle(fontSize: 12)),
