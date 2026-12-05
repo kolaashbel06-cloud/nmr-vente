@@ -34,6 +34,10 @@ jobs:
         run: |
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n    <application#' android/app/src/main/AndroidManifest.xml
           sed -i 's#android:label="[^"]*"#android:label="NMR VENTE"#' android/app/src/main/AndroidManifest.xml
+      - name: Retour de connexion Google (lien profond)
+        run: |
+          perl -0pi -e 's#</activity>#<intent-filter>\n                <action android:name="android.intent.action.VIEW"/>\n                <category android:name="android.intent.category.DEFAULT"/>\n                <category android:name="android.intent.category.BROWSABLE"/>\n                <data android:scheme="com.nmrvente.nmr_vente" android:host="login-callback"/>\n            </intent-filter>\n        </activity>#' android/app/src/main/AndroidManifest.xml
+          grep -q "login-callback" android/app/src/main/AndroidManifest.xml
       - name: Configurer Firebase (notifications push)
         run: |
           if [ -f google-services.json ]; then
