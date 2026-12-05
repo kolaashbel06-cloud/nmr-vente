@@ -17,7 +17,7 @@ class AuthService {
   static Future<void> signInWithGoogle() async {
     await _client.auth.signInWithOAuth(
       OAuthProvider.google,
-      redirectTo: 'com.nmrvente.nmr_vente://login-callback',
+      redirectTo: 'nmrvente://login-callback',
       authScreenLaunchMode: LaunchMode.externalApplication,
     );
   }
