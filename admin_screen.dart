@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../data/admin_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -15,10 +16,12 @@ class AdminScreen extends StatelessWidget {
     final showProducts = isSuper || roles.contains('moderator');
     final tabs = <Tab>[
       if (showPayments) const Tab(text: 'Paiements'),
+      if (showPayments) const Tab(text: 'Retraits'),
       if (showProducts) const Tab(text: 'Produits'),
     ];
     final views = <Widget>[
       if (showPayments) const _PaymentsTab(),
+      if (showPayments) const _WithdrawalsTab(),
       if (showProducts) const _ProductsTab(),
     ];
     if (tabs.isEmpty) {
@@ -358,6 +361,162 @@ class _ProductsTabState extends State<_ProductsTab> {
               style: FilledButton.styleFrom(backgroundColor: Brand.magenta),
               onPressed: busy ? null : () => _decide(p, true),
               child: const Text('Approuver'),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+
+// ------------------------------------------------------------------ Retraits
+class _WithdrawalsTab extends StatefulWidget {
+  const _WithdrawalsTab();
+  @override
+  State<_WithdrawalsTab> createState() => _WithdrawalsTabState();
+}
+
+class _WithdrawalsTabState extends State<_WithdrawalsTab> {
+  late Future<List<PendingWithdrawal>> _future;
+  String? _busyId;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = AdminService.pendingWithdrawals();
+  }
+
+  void _reload() => setState(() => _future = AdminService.pendingWithdrawals());
+
+  Future<void> _pay(PendingWithdrawal w) async {
+    final ctrl = TextEditingController();
+    final net = w.amount - w.fee;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Marquer comme payé'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Envoie ${money(net, w.currency)} à :\n${w.holder}\n${w.number} (${w.method == 'wave' ? 'Wave' : 'Orange Money'})',
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 12),
+          const Text('Puis confirme ici. Référence de ton transfert (facultatif) :'),
+          TextField(controller: ctrl, decoration: const InputDecoration(hintText: 'Ex : code de transaction')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('J\'ai envoyé')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busyId = w.id);
+    try {
+      final ref = ctrl.text.trim();
+      await AdminService.payWithdrawal(w.id, ref.isEmpty ? null : ref);
+      if (mounted) _toast(context, 'Retrait marqué comme payé.');
+      _reload();
+    } catch (e) {
+      if (mounted) _toast(context, AdminService.friendly(e));
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  Future<void> _reject(PendingWithdrawal w) async {
+    final reason = await _askReason(context, 'Refuser le retrait');
+    if (reason == null) return;
+    setState(() => _busyId = w.id);
+    try {
+      await AdminService.rejectWithdrawal(w.id, reason);
+      if (mounted) _toast(context, 'Retrait refusé, solde rendu au vendeur.');
+      _reload();
+    } catch (e) {
+      if (mounted) _toast(context, AdminService.friendly(e));
+    } finally {
+      if (mounted) setState(() => _busyId = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload();
+        await _future;
+      },
+      child: FutureBuilder<List<PendingWithdrawal>>(
+        future: _future,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.hasError) {
+            return ListView(children: const [
+              SizedBox(height: 60),
+              EmptyState(icon: Icons.wifi_off, message: 'Chargement impossible. Tire vers le bas.'),
+            ]);
+          }
+          final items = s.data ?? [];
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              if (items.isEmpty)
+                const EmptyState(
+                    icon: Icons.check_circle_outline, message: 'Aucun retrait à traiter.'),
+              for (final w in items) _card(w),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _card(PendingWithdrawal w) {
+    final busy = _busyId == w.id;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Brand.orange, width: 1.8),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('À envoyer : ${money(w.amount - w.fee, w.currency)}',
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Brand.orange)),
+        Text('Demandé : ${money(w.amount, w.currency)} • frais ${money(w.fee, w.currency)}',
+            style: const TextStyle(fontSize: 12)),
+        const SizedBox(height: 6),
+        Text('Vendeur : ${w.seller}'),
+        Text('Réseau : ${w.method == 'wave' ? 'Wave' : 'Orange Money'}'),
+        Text('Titulaire : ${w.holder}'),
+        Row(children: [
+          Expanded(child: SelectableText('Numéro : ${w.number}')),
+          IconButton(
+            icon: const Icon(Icons.copy, size: 18),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: w.number));
+              _toast(context, 'Numéro copié.');
+            },
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.redAccent)),
+              onPressed: busy ? null : () => _reject(w),
+              child: const Text('Refuser', style: TextStyle(color: Colors.redAccent)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Brand.magenta),
+              onPressed: busy ? null : () => _pay(w),
+              child: const Text('Payer'),
             ),
           ),
         ]),

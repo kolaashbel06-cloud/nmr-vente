@@ -4,6 +4,7 @@ import '../data/seller_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'product_form_screen.dart';
+import 'wallet_screen.dart';
 
 class SellerScreen extends StatefulWidget {
   const SellerScreen({super.key});
@@ -99,6 +100,19 @@ class _SellerScreenState extends State<SellerScreen> {
                   const SizedBox(width: 10),
                   _stat('Ventes', '$sales', Brand.magenta),
                 ]),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                    side: const BorderSide(color: Brand.cyan, width: 2),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                  ),
+                  icon: const Icon(Icons.account_balance_wallet, color: Brand.cyan),
+                  label: const Text('Mon portefeuille et mes retraits',
+                      style: TextStyle(fontWeight: FontWeight.w900)),
+                  onPressed: () => Navigator.push(
+                      context, MaterialPageRoute(builder: (_) => const WalletScreen())),
+                ),
                 const SizedBox(height: 22),
                 const SectionTitle('Mes produits', Brand.orange),
                 const SizedBox(height: 14),

@@ -42,6 +42,29 @@ class PendingProduct {
   final String? coverUrl;
 }
 
+class PendingWithdrawal {
+  PendingWithdrawal({
+    required this.id,
+    required this.seller,
+    required this.amount,
+    required this.fee,
+    required this.currency,
+    required this.method,
+    required this.number,
+    required this.holder,
+    required this.createdAt,
+  });
+  final String id;
+  final String seller;
+  final num amount;
+  final num fee;
+  final String currency;
+  final String method;
+  final String number;
+  final String holder;
+  final DateTime createdAt;
+}
+
 /// Actions réservées aux administrateurs (contrôlées aussi côté serveur).
 class AdminService {
   static Future<List<PendingPayment>> pendingPayments() async {
@@ -108,6 +131,39 @@ class AdminService {
   static Future<void> moderateProduct(String id, String status, {String? reason}) async {
     await _c.rpc('moderate_product',
         params: {'p_product_id': id, 'p_status': status, 'p_reason': reason});
+  }
+
+  static Future<List<PendingWithdrawal>> pendingWithdrawals() async {
+    final rows = await _c
+        .from('withdrawal_requests')
+        .select('id,amount,fee,currency,method,account,created_at,profiles(display_name,username)')
+        .eq('status', 'pending')
+        .order('created_at', ascending: true);
+    return rows.map<PendingWithdrawal>((r) {
+      final prof = r['profiles'] as Map<String, dynamic>?;
+      final acc = Map<String, dynamic>.from((r['account'] as Map?) ?? {});
+      final name = (prof?['display_name'] as String?) ?? 'Vendeur';
+      final user = prof?['username'] as String?;
+      return PendingWithdrawal(
+        id: r['id'] as String,
+        seller: user == null ? name : '$name (@$user)',
+        amount: r['amount'] as num,
+        fee: r['fee'] as num,
+        currency: r['currency'] as String,
+        method: r['method'] as String,
+        number: (acc['number'] as String?) ?? '',
+        holder: (acc['name'] as String?) ?? '',
+        createdAt: DateTime.parse(r['created_at'] as String).toLocal(),
+      );
+    }).toList();
+  }
+
+  static Future<void> payWithdrawal(String id, String? reference) async {
+    await _c.rpc('pay_withdrawal', params: {'p_id': id, 'p_reference': reference});
+  }
+
+  static Future<void> rejectWithdrawal(String id, String reason) async {
+    await _c.rpc('reject_withdrawal', params: {'p_id': id, 'p_reason': reason});
   }
 
   static String friendly(Object e) {
