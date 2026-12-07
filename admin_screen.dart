@@ -20,6 +20,7 @@ class AdminScreen extends StatelessWidget {
     final tabs = <Tab>[
       if (showPayments) const Tab(text: 'Paiements'),
       if (showPayments) const Tab(text: 'Retraits'),
+      if (showPayments) const Tab(text: 'Commandes'),
       if (showProducts) const Tab(text: 'Produits'),
       if (showProducts) const Tab(text: 'Avis'),
       if (showSupport) const Tab(text: 'Support'),
@@ -27,6 +28,7 @@ class AdminScreen extends StatelessWidget {
     final views = <Widget>[
       if (showPayments) const _PaymentsTab(),
       if (showPayments) const _WithdrawalsTab(),
+      if (showPayments) const _OrdersTab(),
       if (showProducts) const _ProductsTab(),
       if (showProducts) const _ReviewsTab(),
       if (showSupport) const _SupportTab(),
@@ -717,6 +719,147 @@ class _SupportTabState extends State<_SupportTab> {
                       if (t.author != null) Text(t.author!, style: const TextStyle(fontSize: 12)),
                     ]),
                   ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+
+// ---------------------------------------------------------------- Commandes
+class _OrdersTab extends StatefulWidget {
+  const _OrdersTab();
+  @override
+  State<_OrdersTab> createState() => _OrdersTabState();
+}
+
+class _OrdersTabState extends State<_OrdersTab> {
+  late Future<List<PaidOrder>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = AdminService.paidOrders();
+  }
+
+  void _reload() => setState(() => _future = AdminService.paidOrders());
+
+  String _date(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
+  Future<void> _refund(PaidOrder o) async {
+    final reason = TextEditingController();
+    final ref = TextEditingController();
+    bool revoke = true;
+    bool recover = true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setS) => AlertDialog(
+          title: const Text('Rembourser la commande'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Envoie d\'abord ${money(o.total, o.currency)} à l\'acheteur par ${o.method == 'wave' ? 'Wave' : 'Orange Money'}'
+                  '${o.txCode != null ? ' (retrouve son numéro grâce au code ${o.txCode})' : ''}, puis enregistre le remboursement ici.',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              TextField(controller: reason, decoration: const InputDecoration(labelText: 'Motif (visible par l\'acheteur)')),
+              TextField(controller: ref, decoration: const InputDecoration(labelText: 'Référence du remboursement (facultatif)')),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Retirer l\'accès au produit'),
+                value: revoke,
+                onChanged: (v) => setS(() => revoke = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Déduire du solde du vendeur'),
+                subtitle: const Text('Sinon, la plateforme absorbe la part du vendeur.'),
+                value: recover,
+                onChanged: (v) => setS(() => recover = v),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              onPressed: () {
+                if (reason.text.trim().length >= 3) Navigator.pop(context, true);
+              },
+              child: const Text('Enregistrer'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await AdminService.refundOrder(o.id,
+          reason: reason.text.trim(),
+          reference: ref.text.trim().isEmpty ? null : ref.text.trim(),
+          revokeAccess: revoke,
+          recoverFromSeller: recover);
+      if (mounted) _toast(context, 'Remboursement enregistré.');
+      _reload();
+    } catch (e) {
+      if (mounted) _toast(context, AdminService.friendly(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload();
+        await _future;
+      },
+      child: FutureBuilder<List<PaidOrder>>(
+        future: _future,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.hasError) {
+            return ListView(children: const [
+              SizedBox(height: 60),
+              EmptyState(icon: Icons.wifi_off, message: 'Chargement impossible. Tire vers le bas.'),
+            ]);
+          }
+          final items = s.data ?? [];
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              if (items.isEmpty)
+                const EmptyState(icon: Icons.receipt_long, message: 'Aucune commande payée.'),
+              for (final o in items)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: Brand.cyan, width: 1.6),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(money(o.total, o.currency),
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Brand.orange)),
+                    Text(o.products.isEmpty ? 'Commande' : o.products.join(', '),
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('${o.buyer} • ${_date(o.paidAt)}', style: const TextStyle(fontSize: 12)),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => _refund(o),
+                        icon: const Icon(Icons.undo, color: Colors.redAccent),
+                        label: const Text('Rembourser', style: TextStyle(color: Colors.redAccent)),
+                      ),
+                    ),
+                  ]),
                 ),
             ],
           );

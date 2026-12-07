@@ -82,6 +82,27 @@ class ReportedReview {
   final List<String> reasons;
 }
 
+class PaidOrder {
+  PaidOrder({
+    required this.id,
+    required this.total,
+    required this.currency,
+    required this.paidAt,
+    required this.buyer,
+    required this.products,
+    this.method,
+    this.txCode,
+  });
+  final String id;
+  final num total;
+  final String currency;
+  final DateTime paidAt;
+  final String buyer;
+  final List<String> products;
+  final String? method;
+  final String? txCode;
+}
+
 /// Actions réservées aux administrateurs (contrôlées aussi côté serveur).
 class AdminService {
   static Future<List<PendingPayment>> pendingPayments() async {
@@ -218,9 +239,65 @@ class AdminService {
     await _c.rpc('dismiss_review_reports', params: {'p_review_id': id});
   }
 
+  static Future<List<PaidOrder>> paidOrders() async {
+    final rows = await _c
+        .from('orders')
+        .select(
+            'id,total,currency,paid_at,profiles(display_name,username),order_items(products(title)),manual_payments(method,tx_code,status)')
+        .eq('status', 'paid')
+        .order('paid_at', ascending: false)
+        .limit(30);
+    return rows.map<PaidOrder>((r) {
+      final prof = r['profiles'] as Map<String, dynamic>?;
+      final name = (prof?['display_name'] as String?) ?? 'Acheteur';
+      final user = prof?['username'] as String?;
+      final titles = <String>[];
+      for (final it in (r['order_items'] as List? ?? [])) {
+        final p = (it as Map<String, dynamic>)['products'] as Map<String, dynamic>?;
+        if (p != null) titles.add(p['title'] as String);
+      }
+      Map<String, dynamic>? pay;
+      for (final m in (r['manual_payments'] as List? ?? [])) {
+        final mm = m as Map<String, dynamic>;
+        if (mm['status'] == 'confirmed') pay = mm;
+      }
+      return PaidOrder(
+        id: r['id'] as String,
+        total: r['total'] as num,
+        currency: r['currency'] as String,
+        paidAt: DateTime.parse(r['paid_at'] as String).toLocal(),
+        buyer: user == null ? name : '$name (@$user)',
+        products: titles,
+        method: pay?['method'] as String?,
+        txCode: pay?['tx_code'] as String?,
+      );
+    }).toList();
+  }
+
+  static Future<void> refundOrder(
+    String orderId, {
+    required String reason,
+    String? reference,
+    required bool revokeAccess,
+    required bool recoverFromSeller,
+  }) async {
+    await _c.rpc('refund_order', params: {
+      'p_order_id': orderId,
+      'p_reason': reason,
+      'p_reference': reference,
+      'p_revoke_access': revokeAccess,
+      'p_recover_from_seller': recoverFromSeller,
+    });
+  }
+
   static String friendly(Object e) {
     final m = e.toString().toLowerCase();
     if (m.contains('accès refusé')) return 'Action non autorisée pour ton rôle.';
+    if (m.contains('solde vendeur insuffisant')) {
+      return 'Le solde du vendeur est insuffisant : désactive « Déduire du solde du vendeur » pour que la plateforme absorbe le remboursement.';
+    }
+    if (m.contains('non remboursable')) return 'Cette commande ne peut pas être remboursée.';
+    if (m.contains('motif requis')) return 'Indique un motif (3 caractères minimum).';
     if (m.contains('déjà traité')) return 'Ce paiement a déjà été traité.';
     if (m.contains('incohérent')) return 'Le montant ne correspond pas à la commande.';
     if (m.contains('socket') || m.contains('network') || m.contains('host')) {

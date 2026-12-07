@@ -7,6 +7,7 @@ import '../data/legal_service.dart';
 import 'admin_screen.dart';
 import 'support_screen.dart';
 import 'auth_screen.dart';
+import 'edit_profile_screen.dart';
 import 'seller_screen.dart';
 
 /// Onglet Profil : connexion si déconnecté, profil si connecté.
@@ -108,6 +109,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ]),
               ),
             ]),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: const BorderSide(color: Brand.violet, width: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            icon: const Icon(Icons.edit, color: Brand.violet),
+            label: const Text('Modifier mon profil', style: TextStyle(fontWeight: FontWeight.w900)),
+            onPressed: () async {
+              final ok = await Navigator.push<bool>(context,
+                  MaterialPageRoute(builder: (_) => EditProfileScreen(profile: profile)));
+              if (ok == true && mounted) setState(() => _future = _load());
+            },
           ),
           const SizedBox(height: 18),
           _sellerCard(seller),
