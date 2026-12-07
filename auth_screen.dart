@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../data/auth_service.dart';
+import '../data/legal_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -185,6 +186,16 @@ class _AuthScreenState extends State<AuthScreen> {
                     'J\'accepte les conditions d\'utilisation et la politique de confidentialité',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
               ),
+              Wrap(spacing: 4, children: [
+                TextButton(
+                  onPressed: () => LegalService.open('conditions.html'),
+                  child: const Text('Lire les conditions'),
+                ),
+                TextButton(
+                  onPressed: () => LegalService.open('confidentialite.html'),
+                  child: const Text('Lire la confidentialité'),
+                ),
+              ]),
             ],
           ]),
         ),

@@ -3,7 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../data/legal_service.dart';
 import 'admin_screen.dart';
+import 'support_screen.dart';
 import 'auth_screen.dart';
 import 'seller_screen.dart';
 
@@ -128,6 +130,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
           const SizedBox(height: 18),
+          _helpCard(),
+          const SizedBox(height: 18),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
@@ -143,6 +147,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
       },
     );
   }
+
+  Future<void> _openLegal(String file) async {
+    final ok = await LegalService.open(file);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Cette page n\'est pas encore disponible. Réessaie bientôt.')));
+    }
+  }
+
+  Widget _helpCard() => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Brand.cyan, width: 2),
+        ),
+        child: Column(children: [
+          ListTile(
+            leading: const Icon(Icons.support_agent, color: Brand.cyan),
+            title: const Text('Aide et support', style: TextStyle(fontWeight: FontWeight.w900)),
+            subtitle: const Text('Écris à l\'équipe, suis tes demandes'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+                context, MaterialPageRoute(builder: (_) => const SupportScreen())),
+          ),
+          for (final e in LegalService.docs.entries)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.description_outlined, size: 20),
+              title: Text(e.value),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => _openLegal(e.key),
+            ),
+        ]),
+      );
 
   Widget _sellerCard(Map<String, dynamic>? seller) {
     String title;

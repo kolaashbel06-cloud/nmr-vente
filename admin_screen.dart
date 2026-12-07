@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'ticket_thread_screen.dart';
 import '../data/admin_service.dart';
+import '../data/support_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
@@ -14,17 +16,20 @@ class AdminScreen extends StatelessWidget {
     final isSuper = roles.contains('super_admin');
     final showPayments = isSuper || roles.contains('finance_admin');
     final showProducts = isSuper || roles.contains('moderator');
+    final showSupport = isSuper || roles.contains('support');
     final tabs = <Tab>[
       if (showPayments) const Tab(text: 'Paiements'),
       if (showPayments) const Tab(text: 'Retraits'),
       if (showProducts) const Tab(text: 'Produits'),
       if (showProducts) const Tab(text: 'Avis'),
+      if (showSupport) const Tab(text: 'Support'),
     ];
     final views = <Widget>[
       if (showPayments) const _PaymentsTab(),
       if (showPayments) const _WithdrawalsTab(),
       if (showProducts) const _ProductsTab(),
       if (showProducts) const _ReviewsTab(),
+      if (showSupport) const _SupportTab(),
     ];
     if (tabs.isEmpty) {
       return Scaffold(
@@ -638,6 +643,85 @@ class _ReviewsTabState extends State<_ReviewsTab> {
           ),
         ]),
       ]),
+    );
+  }
+}
+
+
+// ------------------------------------------------------------------ Support
+class _SupportTab extends StatefulWidget {
+  const _SupportTab();
+  @override
+  State<_SupportTab> createState() => _SupportTabState();
+}
+
+class _SupportTabState extends State<_SupportTab> {
+  late Future<List<Ticket>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = SupportService.openTickets();
+  }
+
+  void _reload() => setState(() => _future = SupportService.openTickets());
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        _reload();
+        await _future;
+      },
+      child: FutureBuilder<List<Ticket>>(
+        future: _future,
+        builder: (c, s) {
+          if (s.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (s.hasError) {
+            return ListView(children: const [
+              SizedBox(height: 60),
+              EmptyState(icon: Icons.wifi_off, message: 'Chargement impossible. Tire vers le bas.'),
+            ]);
+          }
+          final items = s.data ?? [];
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
+            children: [
+              if (items.isEmpty)
+                const EmptyState(icon: Icons.check_circle_outline, message: 'Aucun ticket ouvert.'),
+              for (final t in items)
+                GestureDetector(
+                  onTap: () async {
+                    await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => TicketThreadScreen(ticket: t, staff: true)));
+                    _reload();
+                  },
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                          color: t.status == 'open' ? Brand.yellow : Brand.cyan, width: 1.6),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(t.subject, style: const TextStyle(fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 2),
+                      Text('${SupportService.categories[t.category] ?? t.category} • ${SupportService.statusLabel(t.status)}',
+                          style: const TextStyle(fontSize: 12)),
+                      if (t.author != null) Text(t.author!, style: const TextStyle(fontSize: 12)),
+                    ]),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
